@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends
 
+from api import analytics
 from api.auth import CurrentUser, current_user
 from api.db import as_user
 from api.deps import get_conn
@@ -113,6 +114,7 @@ def get_company(company_id: int, user: CurrentUser = Depends(current_user), conn
             (company["name"],)).fetchall()
         watching = conn.execute("select 1 from public.watchlist where user_id = %s and company_id = %s",
                                 (user.id, company_id)).fetchone() is not None
+    analytics.record(conn, user.id, "company_opened", properties={"company_id": company_id})
     for e in events:
         e["source_name"] = source_name(e["source_type"], e["source_url"])
     by_source = {

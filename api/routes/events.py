@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
-from api import focus
+from api import analytics, focus
 from api.auth import CurrentUser, current_user
 from api.db import as_user
 from api.deps import get_conn
@@ -104,6 +104,7 @@ def list_events(industry_id: str | None = None, type: str | None = None, segment
             f"{select_sql(focus_match)} where {where} order by e.date desc nulls last, e.id desc "
             "limit %(limit)s offset %(offset)s",
             {**params, "limit": page_size, "offset": (page - 1) * page_size}).fetchall()
+    analytics.record(conn, user.id, "events_opened", industry_id)
     return {"items": _with_source(rows), "total": total, "page": page, "page_size": page_size}
 
 

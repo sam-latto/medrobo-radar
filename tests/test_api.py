@@ -613,3 +613,98 @@ def test_company_ranking_counts_undated_events_and_similar_shows_watching(env):
     similar = c.get(f"/api/v1/companies/{target}", headers=auth(user)).json()["similar"]
     assert similar and all(isinstance(s["watching"], bool) for s in similar)
     assert all(s["watching"] == (s["id"] == peer) for s in similar)
+
+
+# ── Product analytics (PRD section 9, issue #6) ──────────────────────────────
+
+def _analytics(conn, user):
+    return [(r["event"], r["industry_id"], r["properties"]) for r in conn.execute(
+        "select event, industry_id, properties from public.analytics_events where user_id = %s order by id", (user,))]
+
+
+def test_usage_is_recorded_once_per_view_exported_and_deleted(env, monkeypatch):
+    c, conn, user = env["client"], env["conn"], env["new_user"]()
+    assert _analytics(conn, user) == [("signed_up", None, {})]  # recorded by the sign-up trigger
+
+    c.put("/api/v1/subscriptions", headers=auth(user), json={"industries": [{"industry_id": "physical_ai"}]})
+    conn.execute("insert into public.briefs (industry_id, brief_date, headline, content_md) "
+                 "values ('physical_ai', '2099-01-01', 'Test', '# Test')")
+    for _ in range(2):  # a second look within the window counts once
+        assert c.get("/api/v1/briefs", headers=auth(user), params={"industry_id": "physical_ai"}).status_code == 200
+        c.get("/api/v1/events", headers=auth(user), params={"industry_id": "physical_ai", "q": "robot"})
+    c.get("/api/v1/events", headers=auth(user), params={"industry_id": "no_such_industry"})
+    company = conn.execute("select id from public.companies limit 1").fetchone()["id"]
+    c.get(f"/api/v1/companies/{company}", headers=auth(user))
+    c.get("/api/v1/briefs", headers=auth(user), params={"industry_id": "consulting", "date": "1999-01-01"})  # 404
+
+    monkeypatch.setattr(matcher, "call_tool", fake_tailoring([]))
+    upload_resume(c, user)
+    job_id = conn.execute("select id from public.job_postings where active order by id limit 1").fetchone()["id"]
+    c.post(f"/api/v1/jobs/{job_id}/tailor", headers=auth(user))
+    c.post(f"/api/v1/jobs/{job_id}/tailor", headers=auth(user))  # cached: not a new tailoring
+
+    assert _analytics(conn, user) == [
+        ("signed_up", None, {}),
+        ("industries_chosen", None, {"industries": ["physical_ai"]}),
+        ("brief_opened", "physical_ai", {"brief_date": "2099-01-01"}),
+        ("events_opened", "physical_ai", {}),
+        ("events_opened", None, {}),  # unknown industry stored as none, not an error
+        ("company_opened", None, {"company_id": company}),
+        ("tailor", None, {"job_id": job_id}),
+    ]
+    exported = c.get("/api/v1/me/export", headers=auth(user)).json()["analytics_events"]
+    assert [e["event"] for e in exported][:2] == ["signed_up", "industries_chosen"] and len(exported) == 7
+    other = env["new_user"]()
+    assert [e["event"] for e in c.get("/api/v1/me/export", headers=auth(other)).json()["analytics_events"]] == ["signed_up"]
+
+    # Deleting the account (the auth user cascades to the profile) removes its analytics
+    assert c.delete("/api/v1/me", headers=auth(user)).status_code == 204
+    conn.execute("delete from auth.users where id = %s", (user,))
+    assert _analytics(conn, user) == []
+
+
+def test_a_recording_failure_never_breaks_the_page(env, monkeypatch):
+    from api import analytics
+    c, conn, user = env["client"], env["conn"], env["new_user"]()
+    monkeypatch.setattr(analytics, "EVENTS", analytics.EVENTS | {"bogus"})
+    assert analytics.record(conn, user, "bogus") is False  # the table's check rejects it; logged, not raised
+    assert conn.execute("select 1 as ok").fetchone()["ok"] == 1  # connection still usable
+    assert c.get("/api/v1/events", headers=auth(user), params={"industry_id": "physical_ai"}).status_code == 200
+
+
+def test_weekly_product_metrics(env):
+    from datetime import date, timedelta
+    from scripts.product_metrics import format_report, weekly_metrics
+    conn = env["conn"]
+    week_end = date(2099, 3, 7)
+    day = lambda d: f"{(week_end - timedelta(days=d)).isoformat()} 12:00+00"  # noqa: E731
+
+    def user(signed_up_days_ago, events):
+        uid = env["new_user"]("metrics")
+        conn.execute("update public.profiles set created_at = %s where id = %s", (day(signed_up_days_ago), uid))
+        conn.execute("update public.analytics_events set created_at = %s where user_id = %s", (day(signed_up_days_ago), uid))
+        for event, days_ago in events:
+            conn.execute("insert into public.analytics_events (user_id, event, created_at) values (%s, %s, %s)",
+                         (uid, event, day(days_ago)))
+        return uid
+
+    users = [
+        # activated (chose + read within 7 days), read this week, ran Find jobs, active in week 4
+        user(30, [("industries_chosen", 30), ("brief_opened", 29), ("company_opened", 5), ("brief_opened", 2),
+                  ("find_jobs", 1)]),
+        # chose industries but never read: not activated, not retained, not a reader
+        user(30, [("industries_chosen", 30)]),
+        # signed up 10 days ago, read only after day 7: not activated; event tracker this week counts
+        user(10, [("industries_chosen", 10), ("brief_opened", 1), ("events_opened", 0)]),
+        # signed up this week: too new for activation, counts toward reach and readers' base
+        user(2, [("industries_chosen", 2), ("brief_opened", 2)]),
+    ]
+    m = weekly_metrics(conn, week_end, only_users=users)
+    assert m["reach"] == {"signed_up": 4, "new_this_week": 1}
+    assert m["activation"] == {"value": 0.333, "of": 3}
+    assert m["weekly_active_readers"] == {"value": 0.75, "count": 3, "of": 4}
+    assert m["week4_retention"] == {"value": 0.5, "of": 2}
+    assert m["jobs_adoption"] == {"value": 0.333, "of": 3}
+    assert m["cost_per_active_user"]["monthly_active"] == 3
+    report = format_report(m)
+    assert "Weekly active readers    75%  (target 40%, of 4)  ok" in report and "issue #3" in report

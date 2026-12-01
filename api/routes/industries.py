@@ -7,6 +7,7 @@ import psycopg
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, StringConstraints
 
+from api import analytics
 from api.auth import CurrentUser, current_user
 from api.db import as_user
 from api.deps import get_conn
@@ -74,6 +75,7 @@ def replace_subscriptions(body: SubscriptionsUpdate, user: CurrentUser = Depends
             """select s.industry_id, i.name, s.focus from public.subscriptions s
                join public.industries i on i.id = s.industry_id
                where s.user_id = %s order by i.sort_order""", (user.id,)).fetchall()
+    analytics.record(conn, user.id, "industries_chosen", properties={"industries": sorted(wanted)})
     return {"subscriptions": rows}
 
 
