@@ -9,7 +9,7 @@ import psycopg
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, UploadFile
 from pydantic import BaseModel, Field, StringConstraints
 
-from api import limits
+from api import analytics, limits
 from api.auth import CurrentUser, current_user
 from api.db import as_service, as_user
 from api.deps import get_conn
@@ -230,6 +230,7 @@ def start_search(request: Request, background: BackgroundTasks, user: CurrentUse
 
     task_id, usage_id, is_new = start_metered_task(conn, user.id, "find_jobs", limits.FIND_JOBS, "find_jobs")
     if is_new:
+        analytics.record(conn, user.id, "find_jobs")
         background.add_task(run_task, request.app.state.db, task_id, user.id, usage_id,
                             find_and_score(user.id, prefs, resumes, industry_ids, names))
     return {"task_id": task_id, "status": "queued"}
@@ -327,6 +328,7 @@ def start_tailoring(job_id: int, request: Request, background: BackgroundTasks,
         conn, user.id, "tailor_resume", limits.TAILOR_RESUME, f"tailor:{job_id}:{resume['id']}")
     if not is_new:  # a double click: the same tailoring is already running
         return {"status": "queued", "task_id": task_id, "resume_id": resume["id"]}
+    analytics.record(conn, user.id, "tailor", properties={"job_id": job_id})
 
     def work(task_conn, progress) -> dict:
         progress("Reading the posting and your resume…")

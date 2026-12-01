@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(
 GOOGLE_APP_META = json.dumps({"provider": "google", "providers": ["google"]})  # sign-up via Google
 
 PRIVATE_TABLES = ["subscriptions", "watchlist", "resumes", "job_preferences", "usage_events", "job_matches",
-                  "resume_advice", "custom_industry_requests", "tasks"]
+                  "resume_advice", "custom_industry_requests", "tasks", "analytics_events"]  # analytics: signed_up from the trigger
 
 
 @pytest.fixture
@@ -127,6 +127,9 @@ def test_shared_data_is_readable_but_not_writable(db):
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with db.transaction():
             db.execute("insert into public.usage_events (user_id, action) values (%s, 'find_jobs')", (a,))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # only the API records analytics
+        with db.transaction():
+            db.execute("insert into public.analytics_events (user_id, event) values (%s, 'brief_opened')", (a,))
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with db.transaction():
             db.execute("select * from public.cache")

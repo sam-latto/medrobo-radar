@@ -3,7 +3,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends
 
-from api import focus
+from api import analytics, focus
 from api.auth import CurrentUser, current_user
 from api.db import as_user
 from api.deps import get_conn
@@ -35,6 +35,7 @@ def get_brief(industry_id: str, date: date | None = None,
                    where run_id = %s and (coalesce(summary, '') || ' ' || coalesce(company, '') || ' ' ||
                          coalesce(product, '') || ' ' || replace(segment, '_', ' ')) ~* %s
                    order by date desc nulls last limit 10""", (row["run_id"], mine["pattern"])).fetchall()
+    analytics.record(conn, user.id, "brief_opened", industry_id, {"brief_date": row["brief_date"].isoformat()})
     return {**row, "focus": mine["label"] if mine else None, "focus_events": focus_events}
 
 

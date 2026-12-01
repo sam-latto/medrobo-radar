@@ -534,7 +534,7 @@ Each story is one GitHub issue under the *Ross launch* milestone. "Done" means e
 - [ ] Sentry reports errors from the web app, API and worker.
 - [ ] Spend caps set in the Anthropic and Tavily consoles; budget alert at 80% reaches me.
 - [ ] The Google sign-in app is published (out of "Testing") so any umich account can sign in.
-- [ ] `analytics_events` records sign-up, industries chosen, brief opened, events opened, find jobs and tailor.
+- [x] `analytics_events` records sign-up, industries chosen, brief opened, events opened, company opened, find jobs and tailor; `python scripts/product_metrics.py` reports the section 9 metrics weekly.
 
 ---
 

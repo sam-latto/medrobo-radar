@@ -235,6 +235,7 @@ RLS is turned on for **every** table. Policies:
 | `profiles` | Own row (`id = auth.uid()`) | Own row, but not `plan_id` or `community_id` |
 | `subscriptions`, `watchlist`, `resumes`, `job_preferences`, `job_matches`, `resume_advice`, `custom_industry_requests` | Own rows (`user_id = auth.uid()`) | Own rows |
 | `usage_events` | Own rows | Service role only (so users can't erase their usage) |
+| `analytics_events` | Own rows | Service role only (written by the API and a sign-up trigger; deleted with the account) |
 
 **Storage:** the `resumes` bucket is private. Object paths start with the user id (`<user_id>/<file>`), and the bucket policy only allows access to paths under your own id.
 
