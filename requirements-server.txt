@@ -1,0 +1,17 @@
+# What the hosted API (Render web service) and nightly worker (Render cron job) need.
+# requirements.txt also has the old local dashboard (Streamlit, pandas, APScheduler) and pytest.
+anthropic>=0.40.0
+tavily-python>=0.3.0
+pydantic>=2.0.0
+sendgrid>=6.11.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+pyyaml>=6.0
+psycopg[binary]>=3.2
+psycopg-pool>=3.2
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+pyjwt[crypto]>=2.9
+pypdf>=5.0
+python-docx>=1.1

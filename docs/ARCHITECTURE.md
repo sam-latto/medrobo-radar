@@ -390,6 +390,8 @@ The local SQLite app keeps working until the new app is live, so nothing is lost
 - **Migrations:** SQL files in `supabase/migrations/`, applied with `python scripts/db_migrate.py` (records them in the same table the Supabase CLI uses, so the CLI can take over later). `supabase/seed.sql` holds plans, communities and the industry catalog. Every schema change is a new file, committed to git, applied to dev first.
 - **Database tests:** `RUN_DB_TESTS=1 python -m pytest tests/test_supabase_rls.py` checks the sign-in rule and row-level security against dev, inside a transaction that's rolled back.
 - **Secrets:** stored in Render and Vercel environment settings, never in git. `.env.example` lists the names.
+- **Deploying:** `render.yaml` (API + nightly worker, installs `requirements-server.txt`) and Vercel with root `web/`; step-by-step in `docs/DEPLOY.md`.
+- **Backups:** `python scripts/backup_db.py` weekly (every table as CSV, checked to load back), until the Pro plan's daily backups (decision 5.16).
 - **Errors:** Sentry in the API, worker and front end (free tier).
 - **Accounts:** Supabase, Vercel, Render, Sentry and the Google OAuth client are all under sam.rubin.latto@gmail.com, never the work account.
 
