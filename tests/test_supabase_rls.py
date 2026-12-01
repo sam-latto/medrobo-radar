@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(
 GOOGLE_APP_META = json.dumps({"provider": "google", "providers": ["google"]})  # sign-up via Google
 
 PRIVATE_TABLES = ["subscriptions", "watchlist", "resumes", "job_preferences", "usage_events", "job_matches",
-                  "resume_advice", "custom_industry_requests", "tasks", "analytics_events"]  # analytics: signed_up from the trigger
+                  "resume_advice", "custom_industry_requests", "tasks", "analytics_events", "brief_feedback"]  # analytics: signed_up from the trigger
 
 
 @pytest.fixture
@@ -64,6 +64,8 @@ def _setup_two_users(conn):
                               "returning id", (f"rls co {uuid.uuid4().hex}",)).fetchone()[0]
     job_id = conn.execute("insert into public.job_postings (url, provider, title) values (%s, 'web', 'PM') "
                           "returning id", (f"https://jobs.example.com/{uuid.uuid4().hex}",)).fetchone()[0]
+    brief_id = conn.execute("insert into public.briefs (industry_id, brief_date, content_md) "
+                            "values ('physical_ai', '2099-12-31', 'x') returning id").fetchone()[0]
     for user in (a, b):
         conn.execute("insert into public.subscriptions (user_id, industry_id) values (%s, 'physical_ai')", (user,))
         conn.execute("insert into public.watchlist (user_id, company_id) values (%s, %s)", (user, company_id))
@@ -77,6 +79,8 @@ def _setup_two_users(conn):
                      "values (%s, %s, 'job', %s, '{}')", (user, resume_id, str(job_id)))
         conn.execute("insert into public.custom_industry_requests (user_id, label) values (%s, 'Space')", (user,))
         conn.execute("insert into public.tasks (user_id, kind) values (%s, 'find_jobs')", (user,))
+        conn.execute("insert into public.brief_feedback (user_id, brief_id, useful) values (%s, %s, true)",
+                     (user, brief_id))
     return a, b
 
 

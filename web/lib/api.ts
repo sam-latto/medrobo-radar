@@ -156,7 +156,10 @@ export type Brief = {
   created_at: string;
   focus: string | null;
   focus_events: FocusEvent[];
+  feedback: BriefFeedback | null;
 };
+
+export type BriefFeedback = { useful: boolean; comment: string | null };
 
 export type FilterOption = { value: string; count: number };
 export type EventFilterOptions = { types: FilterOption[]; segments: FilterOption[] };

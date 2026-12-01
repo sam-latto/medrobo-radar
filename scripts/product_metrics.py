@@ -11,6 +11,8 @@ Definitions (PRD section 9):
   week, out of everyone signed up by the week's end.
 - Week-4 retention: of users who signed up at least 28 days before the week's end, the share
   active (any brief, events or company view) in days 21-27 after signing up.
+- Brief usefulness: of "Was this brief useful?" answers given or changed during the week, the
+  share that are yes. The report also lists the week's "No" comments.
 - Jobs adoption: weekly active readers who ran Find jobs during the week.
 - Cost per active user: Claude and search spend in the 30 days to the week's end, divided by
   users active in those 30 days.
@@ -74,6 +76,17 @@ def weekly_metrics(conn, week_ending: date, exclude_emails: list[str] | None = N
                       and a.created_at >= u.created_at + interval '21 days'
                       and a.created_at < u.created_at + interval '28 days')""")
 
+    answers = conn.execute(
+        f"""with users as ({users})
+            select count(*) as n, count(*) filter (where f.useful) as yes
+            from public.brief_feedback f join users u on u.id = f.user_id
+            where f.updated_at >= %(start)s and f.updated_at < %(end)s""", p).fetchone()
+    comments = [r["comment"] for r in conn.execute(
+        f"""with users as ({users})
+            select f.comment from public.brief_feedback f join users u on u.id = f.user_id
+            where not f.useful and f.comment is not null
+              and f.updated_at >= %(start)s and f.updated_at < %(end)s order by f.updated_at""", p)]
+
     monthly_active = one("""select count(distinct a.user_id) as n from public.analytics_events a join users u on u.id = a.user_id
         where a.event = any(%(active)s) and a.created_at >= %(end)s::timestamptz - interval '30 days'
           and a.created_at < %(end)s""")
@@ -88,7 +101,8 @@ def weekly_metrics(conn, week_ending: date, exclude_emails: list[str] | None = N
         "activation": {"value": _share(activated, activation_base), "of": activation_base},
         "weekly_active_readers": {"value": _share(readers, signed_up), "count": readers, "of": signed_up},
         "week4_retention": {"value": _share(retained, retention_base), "of": retention_base},
-        "brief_usefulness": {"value": None, "of": 0, "note": "not collected yet (issue #3)"},
+        "brief_usefulness": {"value": _share(answers["yes"], answers["n"]), "of": answers["n"],
+                             "comments": comments},
         "jobs_adoption": {"value": _share(job_searchers, readers), "of": readers},
         "cost_per_active_user": {"value": round(float(spend) / monthly_active, 2) if monthly_active else None,
                                  "spend_30d": round(float(spend), 2), "monthly_active": monthly_active},
@@ -109,13 +123,16 @@ def format_report(m: dict) -> str:
             ("Jobs adoption", "jobs_adoption")]
     for label, key in rows:
         v = m[key]
-        detail = v.get("note") or f"of {v['of']}"
+        detail = f"of {v['of']}"
         lines.append(f"{label:<22} {pct(v['value']):>5}  (target {TARGETS[key]:.0%}, {detail}){mark(v['value'], TARGETS[key])}")
     c = m["cost_per_active_user"]
     cost = "n/a" if c["value"] is None else f"${c['value']:.2f}"
     ok = "" if c["value"] is None else ("  ok" if c["value"] <= COST_TARGET else "  above target")
     lines.append(f"{'Cost per active user':<22} {cost:>5}  (target max ${COST_TARGET:.2f}; ${c['spend_30d']:.2f} "
                  f"over 30 days, {c['monthly_active']} active){ok}")
+    comments = m["brief_usefulness"]["comments"]
+    if comments:
+        lines += ["", f'"Not useful" comments this week ({len(comments)}):'] + [f"- {c}" for c in comments]
     return "\n".join(lines)
 
 
