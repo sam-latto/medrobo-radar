@@ -14,3 +14,7 @@ dist/
 build/
 .streamlit/secrets.toml
 *.db.bak-*
+
+# Backups of the database (scripts/backup_db.py) hold personal data: never commit them
+backups/
+industry-radar-*.zip

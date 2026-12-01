@@ -2,7 +2,7 @@
 # Industry Radar: from a local tool to a hosted web app
 
 **Version:** 3.1
-**Status:** Building. Phases A–D done, E in progress; staged launch from December 1, 2026 (section 10)
+**Status:** Building. Phases A–D done, E in progress; staged launch, beta from December 8, 2026 (moved from December 1, decision 5.17)
 **Author:** Sam
 **Last Updated:** November 2026
 **Builds on:** `docs/PRD.md` (v1) and `docs/PRD_v2.md` (v2). The pipeline, sources, briefing and Jobs logic from v2 stay; this doc changes where they run, how they're stored and how people reach them.
@@ -12,6 +12,7 @@
 - **Product outcome metrics** added next to the engineering ones (section 9), with the instrumentation they need.
 - **User stories and acceptance criteria** for every screen (section 11), and a **launch plan** with beta exit criteria (section 12).
 - **Decisions made while building** recorded in section 5 (5.10–5.15): who the brief is written for, how it ranks stories, the model mix, link and duplicate rules, and the industry tabs.
+- **Nov 30:** beta moved to December 8, gated on go/no-go checks (5.17, section 12); production starts on Supabase's free plan (5.16).
 - **Work tracking:** remaining work lives as GitHub issues under the *Ross launch* milestone; every change ships as a reviewed pull request.
 
 ---
@@ -313,6 +314,18 @@ v3 turns it into an **always-on web app that other people can sign into**:
 
 **In one sentence:** I don't pay for capacity before there's usage, but I wrote down exactly when the cheap option stops being good enough.
 
+### 5.17 Move the beta from December 1 to December 8, gated on go/no-go checks
+
+**Decision (Nov 30):** the beta starts December 8 instead of December 1, and only once the go/no-go checks in section 12 pass. Jobs moves with it to about December 22.
+
+**Why:** the screens were ready (Briefing, Events, Companies, the usefulness question and analytics), but nothing was deployed and the production Claude key didn't work, so no new brief would have been written after launch. The first thing beta users judge is whether the brief is fresh every morning; a stale brief on day one would have spoiled the usefulness and weekly-reader numbers the beta exists to measure.
+
+**Alternatives considered:** *keep Dec 1 and run it from my laptop* (on time, but the brief stops whenever the laptop sleeps, and it hides the deployment risk instead of retiring it); *keep Dec 1 with a manually written first brief* (looks fine for a day, then goes stale); *slip to January* (safest, but loses the semester's last weeks of class and exams-week feedback).
+
+**What it costs:** one week of beta feedback before winter break, and Jobs lands in break, when recruiting activity is lower but students have time to search.
+
+**In one sentence:** I moved the date one week and tied it to checks I can verify, because launching something that goes stale on day two would have measured the wrong thing.
+
 ---
 
 ## 6. New repo structure
@@ -399,7 +412,7 @@ Each phase leaves something working and is committed separately.
 | E | Next.js front end | All redesign screens work against the API | In progress: sign-in, Choose industries, Briefing done; Events, Companies, Jobs open |
 | F | Google sign-in, RLS, limits, metering | Two test users can't see each other's data; limits enforced | Done (sign-in moved into E; a real umich sign-in verified) |
 | G | Deploy (Vercel, Render, Supabase prod), Sentry, spend caps | Live URL, errors reported, caps set | Not started |
-| H | Ross launch | First users onboarded | Staged: beta Dec 1, see section 12 |
+| H | Ross launch | First users onboarded | Staged: beta Dec 8 (moved from Dec 1, 5.17), see section 12 |
 
 Every phase ships as a pull request into the previous one (A into `main`, B into A, and so on) with a description of the problem, the change and how it was tested. Remaining work is tracked as GitHub issues under the *Ross launch* milestone.
 
@@ -449,7 +462,7 @@ The targets are starting hypotheses for a few hundred Ross users. The beta (sect
 | Daily email | Opt-in, off by default | Avoids spamming classmates and keeps email cost at zero until people ask for it |
 | Chat agent | Left out of the first release | Focus the launch on the brief, events, companies and Jobs; add chat once the core is solid |
 | Budget | ~$300/month | Covers hosting plus Claude and search within the usage limits |
-| Launch date | ~~December 1, 2026, everything~~ **Revised Nov 24:** staged. Dec 1: beta of Briefing, Events and Companies (incl. Consulting, PE, VC) for 10–15 students. Full Ross launch when the beta exit criteria are met. Jobs about two weeks after Dec 1 | One week out, Events, Companies, Jobs and deployment were still open. Jobs is the biggest, costliest and only resume-handling piece, so it ships second (5.15) |
+| Launch date | ~~December 1, 2026, everything~~ **Revised Nov 24:** staged. Dec 1: beta of Briefing, Events and Companies (incl. Consulting, PE, VC) for 10–15 students. Full Ross launch when the beta exit criteria are met. Jobs about two weeks after Dec 1. **Revised Nov 30:** beta moved to Dec 8, gated on go/no-go checks (section 12); Jobs ~Dec 22 | One week out, Events, Companies, Jobs and deployment were still open. Jobs is the biggest, costliest and only resume-handling piece, so it ships second (5.15). On Nov 30 the screens were done but nothing was deployed and the Claude key was invalid (5.17) |
 | Brief audience | **Added Nov:** MBA readers, fixed story ranking | 5.10, 5.11 |
 | Models | **Added Nov:** Haiku 5.5 for extraction, Sonnet 5.5 for writing and Jobs | 5.12 |
 
@@ -459,7 +472,7 @@ Details of how these are enforced are in `docs/ARCHITECTURE.md`. The look and co
 
 ## 11. User stories and acceptance criteria
 
-Each story is one GitHub issue under the *Ross launch* milestone. "Done" means every criterion below is met, it works at 375px wide, it follows `docs/DESIGN.md`, it has empty, loading and error states, and it's covered by tests where there's logic. Release: **Beta** = December 1, **Jobs** = second release.
+Each story is one GitHub issue under the *Ross launch* milestone. "Done" means every criterion below is met, it works at 375px wide, it follows `docs/DESIGN.md`, it has empty, loading and error states, and it's covered by tests where there's logic. Release: **Beta** = December 8 (moved from December 1, 5.17), **Jobs** = second release.
 
 ### 11.1 Sign in and onboarding (Beta, done)
 **As a** Ross student, **I want to** sign in with my school Google account and pick the industries I follow, **so that** I only see what's relevant to my recruiting.
@@ -542,8 +555,15 @@ Each story is one GitHub issue under the *Ross launch* milestone. "Done" means e
 
 | Stage | When | Who | What ships | Move on when |
 |---|---|---|---|---|
-| **Beta** | Dec 1 | 10–15 Ross classmates, invited by me | Briefing, Events, Companies; Consulting, PE and VC profiles; feedback form | Exit criteria below are met (target: about 2 weeks) |
-| **Jobs** | ~Dec 15 | Beta group first | Jobs (11.5–11.7) | No private-data or cost issues after one week of beta use |
+| **Beta** | ~~Dec 1~~ **Dec 8**, when the go/no-go checks below pass (5.17) | 10–15 Ross classmates, invited by me | Briefing, Events, Companies; Consulting, PE and VC profiles; feedback form | Exit criteria below are met (target: about 2 weeks) |
+| **Jobs** | ~~Dec 15~~ **~Dec 22** | Beta group first | Jobs (11.5–11.7) | No private-data or cost issues after one week of beta use |
+
+**Beta go/no-go (checked the day before inviting anyone)**
+- The web app, API and nightly worker run in production (Vercel, Render, production Supabase), not on my laptop.
+- The nightly worker wrote a brief for every beta industry on 3 nights in a row in production.
+- A classmate's `@umich.edu` account (not mine) can sign in, pick industries and read a brief.
+- Errors reach me (Sentry), and spend caps are set in the Anthropic and Tavily consoles.
+- A database backup has been taken and checked to load back with matching row counts (`scripts/backup_db.py`).
 | **Ross launch** | After the beta exit criteria | Ross MBA community (club channels, class Slack) | Everything | — |
 
 **Beta exit criteria**

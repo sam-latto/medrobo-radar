@@ -1,0 +1,66 @@
+# Render Blueprint: the API and the nightly worker (docs/DEPLOY.md).
+# Render → New → Blueprint → this repo. Values marked `sync: false` are secrets: Render asks for
+# each one when the Blueprint is first applied; they are never stored in git.
+# Both services deploy automatically from `main`.
+
+envVarGroups:
+  - name: industry-radar-settings   # non-secret settings shared by the API and the worker
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: MONTHLY_BUDGET_USD      # the worker pauses paid work above this (PRD section 9: <= $300 at launch)
+        value: "300"
+      - key: LOG_LEVEL
+        value: INFO
+
+services:
+  - type: web
+    name: industry-radar-api
+    runtime: python
+    plan: starter                    # free instances sleep after 15 minutes idle; a cold start makes a brief take ~1 minute
+    region: ohio                     # next to Supabase (us-east-2)
+    branch: main
+    buildCommand: pip install -r requirements-server.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: industry-radar-settings
+      - key: DATABASE_URL            # Supabase prod: Session pooler connection string
+        sync: false
+      - key: SUPABASE_URL            # https://<prod-ref>.supabase.co
+        sync: false
+      - key: SUPABASE_SECRET_KEY     # sb_secret_... (deletes accounts and resume files)
+        sync: false
+      - key: ANTHROPIC_API_KEY       # resume tailoring and job scoring (Jobs release)
+        sync: false
+      - key: WEB_ORIGINS             # the Vercel production URL, e.g. https://industry-radar.vercel.app
+        sync: false
+
+  - type: cron
+    name: industry-radar-worker
+    runtime: python
+    plan: starter
+    region: ohio
+    branch: main
+    schedule: "0 10 * * *"           # 10:00 UTC = 5 AM Eastern (6 AM in summer): briefs are ready before class
+    buildCommand: pip install -r requirements-server.txt
+    # --no-jobs until the Jobs release: the beta has no Jobs screen, so don't pay to collect postings
+    startCommand: python -m worker.run_daily --no-jobs
+    envVars:
+      - fromGroup: industry-radar-settings
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: APP_URL                 # the Vercel production URL, linked from emails
+        sync: false
+      - key: SEC_USER_AGENT          # "IndustryRadar <contact email>"; without it SEC Form D is skipped
+        sync: false
+      - key: EMAIL_FROM              # optional: brief emails and owner alerts (budget pause, failed runs)
+        sync: false
+      - key: EMAIL_TO                # the owner's address for alerts
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
