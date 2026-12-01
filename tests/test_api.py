@@ -699,12 +699,47 @@ def test_weekly_product_metrics(env):
         # signed up this week: too new for activation, counts toward reach and readers' base
         user(2, [("industries_chosen", 2), ("brief_opened", 2)]),
     ]
+    brief = conn.execute("insert into public.briefs (industry_id, brief_date, headline, content_md) "
+                         "values ('physical_ai', '2099-03-01', 'T', '# T') returning id").fetchone()["id"]
+    for uid, useful, comment, days_ago in ((users[0], True, None, 3), (users[2], False, "Too long", 1),
+                                           (users[3], True, None, 2), (users[1], False, "Old answer", 20)):
+        conn.execute("insert into public.brief_feedback (user_id, brief_id, useful, comment, updated_at) "
+                     "values (%s, %s, %s, %s, %s)", (uid, brief, useful, comment, day(days_ago)))
     m = weekly_metrics(conn, week_end, only_users=users)
     assert m["reach"] == {"signed_up": 4, "new_this_week": 1}
     assert m["activation"] == {"value": 0.333, "of": 3}
     assert m["weekly_active_readers"] == {"value": 0.75, "count": 3, "of": 4}
     assert m["week4_retention"] == {"value": 0.5, "of": 2}
+    assert m["brief_usefulness"] == {"value": 0.667, "of": 3, "comments": ["Too long"]}  # last week's answer left out
     assert m["jobs_adoption"] == {"value": 0.333, "of": 3}
     assert m["cost_per_active_user"]["monthly_active"] == 3
     report = format_report(m)
-    assert "Weekly active readers    75%  (target 40%, of 4)  ok" in report and "issue #3" in report
+    assert "Weekly active readers    75%  (target 40%, of 4)  ok" in report and "- Too long" in report
+
+
+def test_brief_usefulness_answer_is_one_per_user_and_changeable(env):
+    c, conn, user = env["client"], env["conn"], env["new_user"]()
+    conn.execute("delete from public.briefs where industry_id = 'consulting'")
+    brief_id = conn.execute("insert into public.briefs (industry_id, brief_date, headline, content_md) "
+                            "values ('consulting', '2099-01-01', 'T', '# T') returning id").fetchone()["id"]
+    get = lambda u: c.get("/api/v1/briefs", headers=auth(u), params={"industry_id": "consulting"}).json()  # noqa: E731
+    assert get(user)["feedback"] is None
+    url = f"/api/v1/briefs/{brief_id}/feedback"
+
+    r = c.put(url, headers=auth(user), json={"useful": False, "comment": "  Needed more on deal sizes  "})
+    assert r.status_code == 200 and r.json() == {"useful": False, "comment": "Needed more on deal sizes"}
+    assert get(user)["feedback"] == {"useful": False, "comment": "Needed more on deal sizes"}
+    # Changing to yes replaces the answer and drops the comment (comments are for "No")
+    assert c.put(url, headers=auth(user), json={"useful": True, "comment": "ignored"}).json() ==         {"useful": True, "comment": None}
+    assert conn.execute("select count(*) as n from public.brief_feedback where user_id = %s",
+                        (user,)).fetchone()["n"] == 1
+
+    other = env["new_user"]()
+    assert get(other)["feedback"] is None  # answers are private
+    assert c.put(url, headers=auth(other), json={"useful": False, "comment": ""}).json() ==         {"useful": False, "comment": None}
+    assert c.put(url, headers=auth(user), json={"useful": False, "comment": "x" * 501}).status_code == 422
+    assert c.put(url, headers=auth(user), json={}).status_code == 422
+    assert c.put(f"/api/v1/briefs/{uuid.uuid4()}/feedback", headers=auth(user),
+                 json={"useful": True}).status_code == 404
+    exported = c.get("/api/v1/me/export", headers=auth(user)).json()["brief_feedback"]
+    assert [(e["brief_id"], e["useful"]) for e in exported] == [(str(brief_id), True)]

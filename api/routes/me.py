@@ -53,7 +53,8 @@ def update_me(body: ProfileUpdate, user: CurrentUser = Depends(current_user), co
 
 
 EXPORT_TABLES = ["subscriptions", "custom_industry_requests", "watchlist", "resumes", "job_preferences",
-                 "job_matches", "resume_advice", "usage_events", "analytics_events"]
+                 "job_matches", "resume_advice", "usage_events", "analytics_events",
+                 "brief_feedback"]
 
 
 @router.get("/me/export")

@@ -478,7 +478,7 @@ Each story is one GitHub issue under the *Ross launch* milestone. "Done" means e
 - [x] A date picker shows past briefs; PDF prints the brief without the app chrome.
 - [x] Side column: deal and regulatory trackers (last 90 days, no duplicates) and the user's focus matches.
 - [x] An industry with no brief yet explains when the first one arrives.
-- [ ] A one-tap "Was this brief useful?" (yes/no) under the brief, recorded for the usefulness metric.
+- [x] A one-tap "Was this brief useful?" (yes/no) under the brief, changeable, with an optional comment on "No"; counted in `scripts/product_metrics.py`.
 
 ### 11.3 Event tracker (Beta)
 **As a** student researching an industry, **I want** a searchable list of every tracked event with its source, **so that** I can find specific deals, approvals and launches.

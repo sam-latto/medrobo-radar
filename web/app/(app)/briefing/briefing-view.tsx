@@ -8,6 +8,7 @@ import { parseBrief, type Block, type Inline } from "@/lib/brief";
 import { longDate, mediumDate, money, parseDate, shortDate } from "@/lib/format";
 import { useSession } from "@/components/app-shell";
 import { IndustryTabs } from "@/components/industry-tabs";
+import { BriefFeedbackPrompt } from "@/components/brief-feedback";
 import { SourceLink } from "@/components/source-link";
 import { Button } from "@/components/ui/button";
 
@@ -242,6 +243,8 @@ function BriefBody({
           {doc.blocks.map((block, i) => (
             <BlockView key={i} block={block} />
           ))}
+
+          <BriefFeedbackPrompt key={brief.id} briefId={brief.id} initial={brief.feedback} />
 
           {doc.sources.length > 0 && (
             <section
